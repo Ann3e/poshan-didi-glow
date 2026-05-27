@@ -71,7 +71,7 @@ export const SYMPTOMS: SymptomQ[] = [
   { id: "ulcers",       q: "Do you get mouth ulcers or cracked lips?",            weights: { b12: 3, iron: 2, zinc: 1 } },
   { id: "bloating",     q: "Do you have frequent bloating or digestive issues?",  weights: { b12: 2, zinc: 2, magnesium: 1 } },
   { id: "nails",        q: "Do you have brittle nails or spoon-shaped nails?",    weights: { iron: 3, zinc: 2, calcium: 1 } },
-  { id: "legcramps",    q: "Do you get leg cramps at night?",                     weights: { magnesium: 3, calcium: 2, potassium: 0 } as Partial<Record<NutrientKey, number>> },
+  { id: "legcramps",    q: "Do you get leg cramps at night?",                     weights: { magnesium: 3, calcium: 2 } },
 ];
 
 export const NUTRIENT_FOODS: Record<string, { label: string; foods: string[] }> = {
