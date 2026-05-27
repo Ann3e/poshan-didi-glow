@@ -1,9 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useProfile } from "@/store/profile";
-import { DIETS, GOALS, STATES } from "@/lib/data";
+import { DIETS, STATES, STATE_DISTRICTS } from "@/lib/data";
 
 export const Route = createFileRoute("/onboarding")({ component: Onboarding });
+
+const TOTAL_STEPS = 3;
 
 function Onboarding() {
   const navigate = useNavigate();
@@ -12,7 +14,7 @@ function Onboarding() {
   const [showConfetti, setShowConfetti] = useState(false);
 
   const next = () => {
-    if (step < 4) setStep(step + 1);
+    if (step < TOTAL_STEPS) setStep(step + 1);
     else {
       completeOnboarding();
       setShowConfetti(true);
@@ -24,27 +26,31 @@ function Onboarding() {
   const canNext =
     (step === 1 && profile.name.trim().length > 0) ||
     (step === 2 && profile.diet !== "") ||
-    (step === 3 && profile.state !== "" && profile.area !== "") ||
-    step === 4;
+    (step === 3 && profile.state !== "" && profile.district !== "" && profile.area !== "");
+
+  const districts = profile.state ? STATE_DISTRICTS[profile.state] ?? [] : [];
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 md:py-14 relative">
       {/* Rangoli dot progress */}
       <div className="flex justify-center gap-3 mb-8">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="relative">
-            <div
-              className={`w-4 h-4 rounded-full border-2 transition-all duration-500 ${
-                i <= step
-                  ? "bg-[color:var(--turmeric)] border-[color:var(--turmeric)] shadow-glow"
-                  : "border-[color:var(--terracotta)]/40 bg-transparent"
-              }`}
-            />
-            {i < 4 && (
-              <div className={`absolute top-1/2 left-full w-6 h-0.5 -translate-y-1/2 ${i < step ? "bg-[color:var(--turmeric)]" : "bg-[color:var(--terracotta)]/20"}`} />
-            )}
-          </div>
-        ))}
+        {Array.from({ length: TOTAL_STEPS }).map((_, idx) => {
+          const i = idx + 1;
+          return (
+            <div key={i} className="relative">
+              <div
+                className={`w-4 h-4 rounded-full border-2 transition-all duration-500 ${
+                  i <= step
+                    ? "bg-[color:var(--turmeric)] border-[color:var(--turmeric)] shadow-glow"
+                    : "border-[color:var(--terracotta)]/40 bg-transparent"
+                }`}
+              />
+              {i < TOTAL_STEPS && (
+                <div className={`absolute top-1/2 left-full w-6 h-0.5 -translate-y-1/2 ${i < step ? "bg-[color:var(--turmeric)]" : "bg-[color:var(--terracotta)]/20"}`} />
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <div className="folk-card grain p-6 md:p-10 animate-[fade-in_0.4s_ease-out]" key={step}>
@@ -102,7 +108,7 @@ function Onboarding() {
               <Field label="State">
                 <select
                   value={profile.state}
-                  onChange={(e) => setProfile({ state: e.target.value })}
+                  onChange={(e) => setProfile({ state: e.target.value, district: "" })}
                   className="w-full px-4 py-3 rounded-xl bg-[color:var(--cream)] border border-[color:var(--turmeric)]/40 focus:outline-none focus:ring-4 focus:ring-[color:var(--turmeric)]/20"
                 >
                   <option value="">Select your state…</option>
@@ -110,12 +116,15 @@ function Onboarding() {
                 </select>
               </Field>
               <Field label="District">
-                <input
+                <select
                   value={profile.district}
                   onChange={(e) => setProfile({ district: e.target.value })}
-                  placeholder="e.g. Pune"
-                  className="w-full px-4 py-3 rounded-xl bg-[color:var(--cream)] border border-[color:var(--turmeric)]/40 focus:outline-none focus:ring-4 focus:ring-[color:var(--turmeric)]/20"
-                />
+                  disabled={!profile.state}
+                  className="w-full px-4 py-3 rounded-xl bg-[color:var(--cream)] border border-[color:var(--turmeric)]/40 focus:outline-none focus:ring-4 focus:ring-[color:var(--turmeric)]/20 disabled:opacity-50"
+                >
+                  <option value="">{profile.state ? "Select your district…" : "Pick a state first"}</option>
+                  {districts.map((d) => (<option key={d} value={d}>{d}</option>))}
+                </select>
               </Field>
               <Field label="Where do you live?">
                 <div className="flex gap-2 p-1 rounded-full bg-[color:var(--cream)] border border-[color:var(--turmeric)]/30">
@@ -136,35 +145,6 @@ function Onboarding() {
           </>
         )}
 
-        {step === 4 && (
-          <>
-            <h2 className="font-display text-3xl font-bold text-[color:var(--terracotta)]">What are you working towards?</h2>
-            <p className="text-[color:var(--terracotta)]/70 mt-1">Pick any that resonate. (Optional)</p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {GOALS.map((g) => {
-                const sel = profile.goals.includes(g);
-                return (
-                  <button
-                    key={g}
-                    onClick={() =>
-                      setProfile({
-                        goals: sel ? profile.goals.filter((x) => x !== g) : [...profile.goals, g],
-                      })
-                    }
-                    className={`px-4 py-2 rounded-full text-sm font-semibold border-2 transition-all ${
-                      sel
-                        ? "border-[color:var(--cycle-pink)] bg-[color:var(--cycle-pink)]/15 text-[color:var(--cycle-pink)]"
-                        : "border-[color:var(--turmeric)]/30 text-[color:var(--terracotta)]/80 hover:border-[color:var(--turmeric)]"
-                    }`}
-                  >
-                    {g}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-
         <div className="mt-8 flex items-center justify-between gap-3">
           <button
             onClick={back}
@@ -178,7 +158,7 @@ function Onboarding() {
             disabled={!canNext}
             className="px-6 py-3 rounded-full bg-[color:var(--turmeric)] text-[color:var(--terracotta)] font-bold shadow-folk disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.02] transition-transform"
           >
-            {step < 4 ? "आगे बढ़ें →" : "Begin 🌸"}
+            {step < TOTAL_STEPS ? "आगे बढ़ें →" : "Begin 🌸"}
           </button>
         </div>
       </div>
