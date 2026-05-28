@@ -34,7 +34,7 @@ function Dashboard() {
   const tip = TIPS[tipIdx];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 md:py-10">
+    <div className="max-w-6xl mx-auto px-4 py-6 md:py-10 overflow-x-hidden">
       <header className="mb-6">
         <h1 className="font-display text-3xl md:text-4xl font-bold text-[color:var(--terracotta)]">
           Namaste {profile.name} 🌸
@@ -81,10 +81,12 @@ function Dashboard() {
                   <p className="text-sm">Your <strong className="text-[color:var(--cycle-pink)]">{lowest.label}</strong> is the petal that needs love today. Tap any petal to learn more.</p>
                   <ul className="mt-4 space-y-2 text-sm">
                     {NUTRIENTS.map((n) => (
-                      <li key={n.key} className="flex items-center gap-3">
-                        <span className="w-6 text-center">{n.emoji}</span>
-                        <span className="flex-1">{n.label}</span>
-                        <span className="font-semibold text-[color:var(--terracotta)]">{logs.nutrients[n.key]}%</span>
+                      <li key={n.key} className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="w-6 text-center shrink-0">{n.emoji}</span>
+                          <span className="truncate">{n.label}</span>
+                        </span>
+                        <span className="font-semibold text-[color:var(--terracotta)] shrink-0">{logs.nutrients[n.key]}%</span>
                       </li>
                     ))}
                   </ul>
@@ -112,7 +114,7 @@ function Dashboard() {
           <p className="text-sm text-[color:var(--terracotta)]/70 mt-1">Quick-add to today's intake.</p>
           <div className="mt-4 flex gap-4 overflow-x-auto pb-2 -mx-2 px-2 snap-x">
             {FOODS.map((f) => (
-              <div key={f.name} className="snap-start min-w-[200px] max-w-[200px] folk-card overflow-hidden">
+              <div key={f.name} className="snap-start min-w-[140px] max-w-[140px] sm:min-w-[180px] sm:max-w-[180px] folk-card overflow-hidden">
                 <img src={f.img} alt={f.name} loading="lazy" width={400} height={400} className="w-full h-32 object-cover" />
                 <div className="p-3">
                   <div className="font-display font-bold text-[color:var(--terracotta)]">{f.name}</div>
@@ -135,7 +137,7 @@ function Dashboard() {
           <div className="absolute top-0 left-0 right-0 h-2 folk-border opacity-60" />
           <div className="absolute bottom-0 left-0 right-0 h-2 folk-border opacity-60" />
           <div className="text-xs uppercase tracking-wider text-[color:var(--cycle-pink)] font-bold">{tip.tag}</div>
-          <p className="mt-2 font-display text-lg text-[color:var(--terracotta)] leading-snug">"{tip.text}"</p>
+          <p className="mt-2 font-display text-lg text-[color:var(--terracotta)] leading-snug break-words">"{tip.text}"</p>
           <div className="mt-3 text-xs text-[color:var(--terracotta)]/60">— Poshan Sakhi 🌸</div>
         </section>
 
@@ -159,9 +161,9 @@ function Dashboard() {
               );
             })}
           </div>
-          <div className="mt-4 flex gap-3">
-            <Link to="/akinator" className="px-4 py-2 rounded-full bg-[color:var(--terracotta)] text-[color:var(--cream)] text-sm font-semibold">🦉 Try the Akinator</Link>
-            <Link to="/chat" className="px-4 py-2 rounded-full border border-[color:var(--turmeric)] text-[color:var(--terracotta)] text-sm font-semibold">🌸 Ask Sakhi</Link>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link to="/akinator" className="px-4 py-2 rounded-full bg-[color:var(--terracotta)] text-[color:var(--cream)] text-sm font-semibold text-center flex-1 sm:flex-none">🦉 Try the Akinator</Link>
+            <Link to="/chat" className="px-4 py-2 rounded-full border border-[color:var(--turmeric)] text-[color:var(--terracotta)] text-sm font-semibold text-center flex-1 sm:flex-none">🌸 Ask Sakhi</Link>
           </div>
         </section>
       </div>

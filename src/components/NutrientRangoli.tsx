@@ -22,7 +22,7 @@ export function NutrientRangoli({ values, size = 320, onSelect, selected }: Prop
   );
 
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto max-w-sm mx-auto select-none">
+    <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto max-w-[260px] sm:max-w-sm mx-auto select-none">
       <defs>
         <radialGradient id="centerGrad">
           <stop offset="0%" stopColor="var(--cream)" />
