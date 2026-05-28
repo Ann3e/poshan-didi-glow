@@ -8,11 +8,9 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const onboarded = useProfile((s) => s.profile.onboarded);
-  const name = useProfile((s) => s.profile.name);
   const navigate = useNavigate();
 
   if (onboarded) return <Navigate to="/dashboard" />;
-  void name;
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10 md:py-16">
@@ -34,20 +32,14 @@ function Home() {
             your cycle, and the food your grandmother trusted.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            {onboarded ? (
-              <Link to="/dashboard" className="px-6 py-3 rounded-full bg-[color:var(--turmeric)] text-[color:var(--terracotta)] font-bold shadow-folk hover:scale-[1.02] transition-transform">
-                Continue, {name || "didi"} →
-              </Link>
-            ) : (
-              <button
-                onClick={() => navigate({ to: "/onboarding" })}
-                className="px-6 py-3 rounded-full bg-[color:var(--turmeric)] text-[color:var(--terracotta)] font-bold shadow-folk hover:scale-[1.02] transition-transform"
-              >
-                Begin your journey →
-              </button>
-            )}
-            <Link to="/akinator" className="px-6 py-3 rounded-full border-2 border-[color:var(--terracotta)] text-[color:var(--terracotta)] font-bold hover:bg-[color:var(--terracotta)] hover:text-[color:var(--cream)] transition-colors">
-              🦉 Symptom Akinator
+            <button
+              onClick={() => navigate({ to: "/onboarding" })}
+              className="px-6 py-3 rounded-full bg-[color:var(--turmeric)] text-[color:var(--terracotta)] font-bold shadow-folk hover:scale-[1.02] transition-transform"
+            >
+              Begin your journey →
+            </button>
+            <Link to="/onboarding" className="px-6 py-3 rounded-full border-2 border-[color:var(--terracotta)] text-[color:var(--terracotta)] font-bold hover:bg-[color:var(--terracotta)] hover:text-[color:var(--cream)] transition-colors">
+              Log in
             </Link>
           </div>
 
