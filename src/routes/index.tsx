@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useProfile } from "@/store/profile";
 import sakhi from "@/assets/sakhi-hero.png";
 
@@ -10,6 +10,9 @@ function Home() {
   const onboarded = useProfile((s) => s.profile.onboarded);
   const name = useProfile((s) => s.profile.name);
   const navigate = useNavigate();
+
+  if (onboarded) return <Navigate to="/dashboard" />;
+  void name;
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10 md:py-16">
