@@ -7,10 +7,10 @@ import ullu from "@/assets/gyaan-ullu.png";
 export const Route = createFileRoute("/akinator")({ component: Akinator });
 
 const MAX_QUESTIONS = 8;
-// Yes/Sometimes/No multipliers
-const ANSWER_MULT: Record<string, number> = { yes: 1, sometimes: 0.5, no: 0 };
+// Yes/No multipliers
+const ANSWER_MULT: Record<string, number> = { yes: 1, no: 0 };
 
-type Answer = { id: string; value: "yes" | "sometimes" | "no" };
+type Answer = { id: string; value: "yes" | "no" };
 
 function infoGain(
   symptomId: string,
@@ -138,9 +138,8 @@ function Akinator() {
         <h2 className="font-display text-2xl md:text-3xl font-bold text-[color:var(--terracotta)] mt-1">{current.q}</h2>
         <div className="mt-6 grid gap-3">
           {([
-            { v: "yes", label: "Yes, often 🌶" },
-            { v: "sometimes", label: "Sometimes" },
-            { v: "no", label: "No, not really" },
+            { v: "yes", label: "Yes 🌶" },
+            { v: "no", label: "No" },
           ] as const).map((opt) => (
             <button
               key={opt.v}
