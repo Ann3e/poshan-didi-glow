@@ -1,13 +1,18 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { NutrientKey } from "@/lib/data";
+import {
+  riskRecordToDisplayHealth,
+  scoresArrayToRecord,
+  type RiskSource,
+} from "@/lib/nutrient-scores";
 
 export type Profile = {
   name: string;
   age: number;
   height: number;
   weight: number;
-  diet: "non-veg" | "veg" | "vegan" | "egg" | "";
+  diet: "non-veg" | "veg" | "";
   state: string;
   district: string;
   area: "urban" | "rural" | "";
@@ -17,19 +22,28 @@ export type Profile = {
 };
 
 type Logs = {
-  water: number; // glasses today
+  water: number;
   waterStreak: number;
   lastWaterDate: string;
-  nutrients: Record<NutrientKey, number>; // 0-100 score
+  nutrients: Record<NutrientKey, number>; // display health 0–100 (synced from model risk)
   loggedFoods: string[];
   badges: string[];
+};
+
+type Nutrition = {
+  risk: Record<NutrientKey, number> | null; // deficiency 0–1 from XGBoost / Akinator
+  source: RiskSource;
+  updatedAt: string | null;
 };
 
 type State = {
   profile: Profile;
   logs: Logs;
+  nutrition: Nutrition;
   setProfile: (p: Partial<Profile>) => void;
   completeOnboarding: () => void;
+  setNutrientRisk: (scores: number[], source: Exclude<RiskSource, null>) => void;
+  clearNutrientRisk: () => void;
   addWater: () => void;
   logFood: (food: string, nutrient: NutrientKey, boost?: number) => void;
   unlockBadge: (key: string) => void;
@@ -61,13 +75,30 @@ const defaultLogs: Logs = {
   badges: [],
 };
 
+const defaultNutrition: Nutrition = {
+  risk: null,
+  source: null,
+  updatedAt: null,
+};
+
 export const useProfile = create<State>()(
   persist(
     (set, get) => ({
       profile: defaultProfile,
       logs: defaultLogs,
+      nutrition: defaultNutrition,
       setProfile: (p) => set({ profile: { ...get().profile, ...p } }),
-      completeOnboarding: () => set({ profile: { ...get().profile, onboarded: true, startDate: today() } }),
+      completeOnboarding: () =>
+        set({ profile: { ...get().profile, onboarded: true, startDate: today() } }),
+      setNutrientRisk: (scores, source) => {
+        const risk = scoresArrayToRecord(scores);
+        const display = riskRecordToDisplayHealth(risk);
+        set({
+          nutrition: { risk, source, updatedAt: new Date().toISOString() },
+          logs: { ...get().logs, nutrients: display },
+        });
+      },
+      clearNutrientRisk: () => set({ nutrition: defaultNutrition }),
       addWater: () => {
         const { logs } = get();
         const t = today();
@@ -94,8 +125,9 @@ export const useProfile = create<State>()(
         const { logs } = get();
         if (!logs.badges.includes(key)) set({ logs: { ...logs, badges: [...logs.badges, key] } });
       },
-      reset: () => set({ profile: defaultProfile, logs: defaultLogs }),
+      reset: () =>
+        set({ profile: defaultProfile, logs: defaultLogs, nutrition: defaultNutrition }),
     }),
-    { name: "poshan-store" }
-  )
+    { name: "poshan-store" },
+  ),
 );

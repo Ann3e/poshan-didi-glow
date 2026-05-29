@@ -15,6 +15,12 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
+.env
+
+# XGBoost artifacts (copy locally into backend/models/; do not commit)
+backend/models/*.pkl
+backend/__pycache__/
+backend/.venv/
 
 # Wrangler / Cloudflare
 .wrangler/
