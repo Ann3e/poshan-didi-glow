@@ -42,16 +42,16 @@ function Dashboard() {
         <p className="text-[color:var(--terracotta)]/70 mt-1">Day {day} of your journey · {profile.state}</p>
       </header>
 
-      <div className="grid lg:grid-cols-3 gap-5">
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-3 lg:items-start">
         {/* Rangoli */}
         <section className="lg:col-span-2 folk-card grain p-6">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
             <h2 className="font-display text-xl font-bold text-[color:var(--terracotta)]">Nutrient Rangoli</h2>
             <span className="text-xs px-2 py-1 rounded-full bg-[color:var(--turmeric)]/20 text-[color:var(--terracotta)] font-semibold">Tap a petal</span>
           </div>
-          <div className="grid md:grid-cols-2 gap-6 items-center">
+          <div className="grid gap-6 md:grid-cols-2 items-start">
             <NutrientRangoli values={logs.nutrients} onSelect={setSelected} selected={selected} />
-            <div>
+            <div className="min-w-0">
               {sel ? (
                 <div className="animate-[fade-in_0.3s_ease-out]">
                   <div className="text-4xl">{sel.emoji}</div>
@@ -97,11 +97,13 @@ function Dashboard() {
         </section>
 
         {/* Water */}
-        <section className="folk-card grain p-6 flex flex-col items-center">
+        <section className="folk-card grain p-6 flex flex-col items-center w-full">
           <h2 className="font-display text-xl font-bold text-[color:var(--terracotta)] self-start">Hydration Matka</h2>
           <p className="text-xs text-[color:var(--terracotta)]/70 self-start mb-3">Tap to fill a glass</p>
-          <WaterMatka current={logs.water} onAdd={addWater} />
-          <div className="mt-4 px-4 py-2 rounded-full bg-[color:var(--forest)]/15 text-[color:var(--forest)] text-sm font-semibold">
+          <div className="w-full max-w-sm">
+            <WaterMatka current={logs.water} onAdd={addWater} />
+          </div>
+          <div className="mt-4 w-full text-center px-4 py-2 rounded-full bg-[color:var(--forest)]/15 text-[color:var(--forest)] text-sm font-semibold">
             💧 {logs.waterStreak} day streak!
           </div>
         </section>
@@ -114,7 +116,7 @@ function Dashboard() {
           <p className="text-sm text-[color:var(--terracotta)]/70 mt-1">Quick-add to today's intake.</p>
           <div className="mt-4 flex gap-4 overflow-x-auto pb-2 -mx-2 px-2 snap-x">
             {FOODS.map((f) => (
-              <div key={f.name} className="snap-start min-w-[140px] max-w-[140px] sm:min-w-[180px] sm:max-w-[180px] folk-card overflow-hidden">
+              <div key={f.name} className="snap-start min-w-[140px] max-w-[180px] sm:min-w-[180px] folk-card overflow-hidden">
                 <img src={f.img} alt={f.name} loading="lazy" width={400} height={400} className="w-full h-32 object-cover" />
                 <div className="p-3">
                   <div className="font-display font-bold text-[color:var(--terracotta)]">{f.name}</div>
