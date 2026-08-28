@@ -1,19 +1,12 @@
-"""
-Nutrient deficiency baseline API (XGBoost MultiOutputRegressor).
-
-Place trained artifacts in backend/models/:
-  - nutrient_model.pkl
-  - le_state.pkl
-  - le_district.pkl
-  - feature_cols.pkl (optional; falls back to FEATURE_COLS below)
-
-Run: uvicorn main:app --reload --port 8000
-"""
+"""FastAPI service for the trained nutrient XGBoost model."""
 
 from __future__ import annotations
 
-import json
+import os
+import csv
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 import joblib
 import numpy as np
@@ -23,34 +16,23 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent
-MODELS_DIR = ROOT / "models"
+MODEL_PATH = ROOT / "models" / "nutrient_xgboost_model.pkl"
+DATA_PATH = ROOT / "data" / "up_water_nutrition_synthetic.csv"
+USERS_PATH = ROOT / "data" / "users.csv"
 
-FEATURE_COLS = [
-    "State",
-    "District",
-    "diet",
-    "age",
-    "urban",
-    "bmi",
-    "Rainfall_Actual_mm",
-    "Rainfall_Normal_mm",
-    "Rainfall_Departure_pct",
-    "GW_Depth_Pre",
-    "GW_Depth_Post",
-    "Calcium",
-    "Chloride",
-    "PM2_5",
-    "PM10",
-    "NO2",
-    "SO2",
+INPUT_COLS = [
+    "Rainfall_Actual_mm", "Rainfall_Normal_mm", "Rainfall_Departure_pct",
+    "GW_Depth_Pre", "GW_Depth_Post", "PM2.5", "PM10", "NO2", "SO2",
 ]
+TARGET_COLS = ["Iron", "B12", "Vitamin_D", "Magnesium", "Iodine", "Zinc", "Calcium"]
+SCORE_TARGET_ORDER = ["Iron", "Vitamin_D", "B12", "Calcium", "Zinc", "Magnesium", "Iodine"]
+TARGET_RANGES = {
+    "Iron": (40.0, 170.0), "Vitamin_D": (8.0, 45.0), "B12": (150.0, 900.0),
+    "Calcium": (7.0, 11.0), "Zinc": (55.0, 130.0), "Magnesium": (1.3, 2.5),
+    "Iodine": (40.0, 300.0),
+}
 
-ENV_COLS = FEATURE_COLS[6:]
-
-# App diet keys → model: veg=0, non-veg=1
-DIET_MAP = {"veg": 0, "non-veg": 1}
-
-app = FastAPI(title="Poshan Nutrient Baseline API")
+app = FastAPI(title="Poshan Nutrient XGBoost API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -59,81 +41,60 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-model = None
-le_state = None
-le_district = None
-feature_cols: list[str] = FEATURE_COLS
-district_env: dict = {"global_defaults": {}, "districts": {}}
+_artifact: dict | None = None
+_dataset: pd.DataFrame | None = None
 
 
-def _load_artifacts() -> None:
-    global model, le_state, le_district, feature_cols, district_env
-
-    model_path = MODELS_DIR / "nutrient_model.pkl"
-    if not model_path.exists():
-        return
-
-    model = joblib.load(model_path)
-    le_state = joblib.load(MODELS_DIR / "le_state.pkl")
-    le_district = joblib.load(MODELS_DIR / "le_district.pkl")
-
-    fc_path = MODELS_DIR / "feature_cols.pkl"
-    if fc_path.exists():
-        feature_cols = list(joblib.load(fc_path))
-
-    env_path = ROOT / "data" / "district_env.json"
-    if env_path.exists():
-        district_env = json.loads(env_path.read_text(encoding="utf-8"))
+def load_model() -> dict:
+    global _artifact
+    if _artifact is None:
+        if not MODEL_PATH.exists():
+            raise HTTPException(status_code=503, detail=f"Model not found: {MODEL_PATH}")
+        _artifact = joblib.load(MODEL_PATH)
+    return _artifact
 
 
-_load_artifacts()
+def load_dataset() -> pd.DataFrame:
+    global _dataset
+    if _dataset is None:
+        if not DATA_PATH.exists():
+            raise HTTPException(status_code=503, detail=f"Training data not found: {DATA_PATH}")
+        _dataset = pd.read_csv(DATA_PATH)
+    return _dataset
 
 
-def _env_key(state: str, district: str) -> str:
-    return f"{state.strip()}|{district.strip().upper()}"
+def _normalise(value: str) -> str:
+    return value.strip().upper()
 
 
-def _lookup_env(state: str, district: str) -> dict[str, float]:
-    districts = district_env.get("districts") or {}
-    defaults = district_env.get("global_defaults") or {}
-    key = _env_key(state, district)
-    if key in districts:
-        return districts[key]
-    # state-level fallback: average districts in same state
-    state_keys = [k for k in districts if k.startswith(f"{state.strip()}|")]
-    if state_keys:
-        rows = [districts[k] for k in state_keys]
-        return {c: float(np.mean([r[c] for r in rows])) for c in ENV_COLS}
-    if defaults:
-        return defaults
-    raise HTTPException(
-        status_code=422,
-        detail=f"No environment data for {state} / {district}. Run build_district_env.py on your training CSV.",
-    )
+def lookup_environment(state: str, district: str) -> dict[str, float]:
+    dataset = load_dataset()
+    state_rows = dataset[dataset["State"].astype(str).map(_normalise) == _normalise(state)]
+    district_rows = state_rows[state_rows["District"].astype(str).map(_normalise) == _normalise(district)]
+    rows = district_rows if not district_rows.empty else state_rows
+    rows = rows if not rows.empty else dataset
+    if rows.empty:
+        raise HTTPException(status_code=503, detail="Training dataset has no rows")
+    return {column: float(rows[column].mean()) for column in INPUT_COLS}
 
 
-def _encode_state(state: str) -> int:
-    try:
-        return int(le_state.transform([state])[0])
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=f"Unknown state: {state}") from e
-
-
-def _encode_district(district: str) -> int:
-    try:
-        return int(le_district.transform([district.strip().upper()])[0])
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=f"Unknown district: {district}") from e
+def predictions_to_risk(predictions: dict[str, float]) -> list[float]:
+    # The model predicts lab measurements; the UI consumes deficiency risk.
+    return [
+        float(np.clip((high - predictions[target]) / (high - low), 0.0, 1.0))
+        for target in SCORE_TARGET_ORDER
+        for low, high in [TARGET_RANGES[target]]
+    ]
 
 
 class PredictRequest(BaseModel):
-    state: str
-    district: str
-    diet: str = Field(description="App value: 'veg' or 'non-veg'")
+    state: str = Field(min_length=1)
+    district: str = Field(min_length=1)
+    diet: str = Field(pattern="^(veg|non-veg)$")
     age: int = Field(ge=13, le=100)
-    height_cm: float = Field(gt=0, description="Height in cm")
-    weight_kg: float = Field(gt=0, description="Weight in kg")
-    urban: bool = Field(description="True = urban, False = rural")
+    height_cm: float = Field(gt=0)
+    weight_kg: float = Field(gt=0)
+    urban: bool
 
 
 class PredictResponse(BaseModel):
@@ -141,50 +102,96 @@ class PredictResponse(BaseModel):
     nutrients: list[str]
 
 
+class UserProfile(BaseModel):
+    name: str = Field(min_length=1)
+    age: int = Field(ge=13, le=100)
+    height: float = Field(gt=0)
+    weight: float = Field(gt=0)
+    diet: str = Field(pattern="^(veg|non-veg)$")
+    state: str = Field(min_length=1)
+    district: str = Field(min_length=1)
+    area: str = Field(pattern="^(urban|rural)$")
+    goals: list[str] = Field(default_factory=list)
+
+
 @app.get("/health")
-def health():
+def health() -> dict:
+    artifact = load_model()
     return {
         "ok": True,
-        "model_loaded": model is not None,
-        "districts_indexed": len(district_env.get("districts") or {}),
+        "model_loaded": artifact.get("using_xgboost") is True,
+        "model_type": type(artifact["model"].estimators_[0]).__name__,
     }
+
+
+@app.post("/users", status_code=201)
+def register_user(profile: UserProfile) -> dict[str, str]:
+    """Append a completed onboarding profile to the user records CSV."""
+    USERS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    artifact = load_model()
+    environment = lookup_environment(profile.state, profile.district)
+    model_input = np.array([[environment[column] for column in artifact["input_columns"]]], dtype=float)
+    raw_prediction = artifact["model"].predict(model_input)[0]
+    predictions = dict(zip(artifact["target_columns"], raw_prediction))
+    risk_scores = predictions_to_risk(predictions)
+    columns = [
+        "user_id", "created_at", "name", "age", "height", "weight", "diet",
+        "state", "district", "area", "goals", "iron_risk", "vitamin_d_risk",
+        "b12_risk", "zinc_risk", "calcium_risk", "magnesium_risk", "iodine_risk",
+    ]
+    new_file = not USERS_PATH.exists() or USERS_PATH.stat().st_size == 0
+    try:
+        with USERS_PATH.open("a", newline="", encoding="utf-8") as users_file:
+            writer = csv.DictWriter(users_file, fieldnames=columns)
+            if new_file:
+                writer.writeheader()
+            writer.writerow({
+                "user_id": str(uuid4()),
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "name": profile.name.strip(),
+                "age": profile.age,
+                "height": profile.height,
+                "weight": profile.weight,
+                "diet": profile.diet,
+                "state": profile.state.strip(),
+                "district": profile.district.strip(),
+                "area": profile.area,
+                "goals": "|".join(profile.goals),
+                "iron_risk": risk_scores[0],
+                "vitamin_d_risk": risk_scores[1],
+                "b12_risk": risk_scores[2],
+                "calcium_risk": risk_scores[3],
+                "zinc_risk": risk_scores[4],
+                "magnesium_risk": risk_scores[5],
+                "iodine_risk": risk_scores[6],
+            })
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Could not save user profile") from exc
+    return {"status": "created"}
 
 
 @app.post("/predict", response_model=PredictResponse)
-def predict(body: PredictRequest):
-    if model is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Model not loaded. Copy nutrient_model.pkl, le_state.pkl, le_district.pkl into backend/models/",
-        )
+def predict(body: PredictRequest) -> PredictResponse:
+    artifact = load_model()
+    environment = lookup_environment(body.state, body.district)
+    model_input = np.array([[environment[column] for column in artifact["input_columns"]]], dtype=float)
+    raw_prediction = artifact["model"].predict(model_input)[0]
+    predictions = dict(zip(artifact["target_columns"], raw_prediction))
+    return PredictResponse(scores=predictions_to_risk(predictions), nutrients=SCORE_TARGET_ORDER)
 
-    if body.diet not in DIET_MAP:
-        raise HTTPException(status_code=422, detail="diet must be 'veg' or 'non-veg'")
 
-    env = _lookup_env(body.state, body.district)
-    bmi = body.weight_kg / ((body.height_cm / 100) ** 2)
+def predict_nutrients(input_dict: dict) -> dict[str, float]:
+    """Predict raw nutrient measurements from the nine model input features."""
+    artifact = load_model()
+    missing = [column for column in artifact["input_columns"] if column not in input_dict]
+    if missing:
+        raise ValueError(f"Missing required input feature(s): {missing}")
+    model_input = np.array([[input_dict[column] for column in artifact["input_columns"]]], dtype=float)
+    prediction = artifact["model"].predict(model_input)[0]
+    return {column: float(value) for column, value in zip(artifact["target_columns"], prediction)}
 
-    row = {
-        "State": _encode_state(body.state),
-        "District": _encode_district(body.district),
-        "diet": DIET_MAP[body.diet],
-        "age": body.age,
-        "urban": 1 if body.urban else 0,
-        "bmi": round(bmi, 2),
-        **env,
-    }
 
-    sample = pd.DataFrame([row])[feature_cols]
-    result = model.predict(sample)[0]
-    result = np.clip(result, 0.0, 0.75)
+if __name__ == "__main__":
+    import uvicorn
 
-    nutrients = [
-        "Iron",
-        "Vit D",
-        "Vit B12",
-        "Calcium",
-        "Zinc",
-        "Magnesium",
-        "Iodine",
-    ]
-    return PredictResponse(scores=result.tolist(), nutrients=nutrients)
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8000")))

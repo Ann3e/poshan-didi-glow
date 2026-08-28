@@ -11,6 +11,21 @@ export function isNutrientApiConfigured(): boolean {
   return Boolean(API_URL?.trim());
 }
 
+export async function registerUser(profile: Profile): Promise<void> {
+  const base = API_URL?.replace(/\/$/, "");
+  if (!base) throw new Error("VITE_NUTRIENT_API_URL is not set");
+
+  const res = await fetch(`${base}/users`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(typeof err?.detail === "string" ? err.detail : `API error ${res.status}`);
+  }
+}
+
 export async function fetchNutrientBaseline(profile: Profile): Promise<BaselinePredictResult> {
   const base = API_URL?.replace(/\/$/, "");
   if (!base) {

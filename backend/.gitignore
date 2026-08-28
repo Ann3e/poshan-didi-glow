@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Trained model artifacts
+models/*.pkl
+
+# User profile records may contain personal data
+data/users.csv
+
+# Python tooling and local environment files
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.python-version

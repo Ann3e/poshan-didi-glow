@@ -7,7 +7,7 @@ import type { RiskSource } from "@/lib/nutrient-scores";
 
 export type BaselineLoadResult = {
   risk: Record<NutrientKey, number>;
-  source: RiskSource;
+  source: Exclude<RiskSource, null>;
   fromApi: boolean;
 };
 
