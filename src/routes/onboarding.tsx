@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useProfile } from "@/store/profile";
 import { DIETS, STATES, STATE_DISTRICTS } from "@/lib/data";
+import { registerUser } from "@/lib/nutrient-api";
 
 export const Route = createFileRoute("/onboarding")({ component: Onboarding });
 
@@ -12,13 +13,19 @@ function Onboarding() {
   const { profile, setProfile, completeOnboarding } = useProfile();
   const [step, setStep] = useState(1);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const next = () => {
+  const next = async () => {
     if (step < TOTAL_STEPS) setStep(step + 1);
     else {
-      completeOnboarding();
-      setShowConfetti(true);
-      setTimeout(() => navigate({ to: "/dashboard" }), 1400);
+      try {
+        await registerUser(profile);
+        completeOnboarding();
+        setShowConfetti(true);
+        setTimeout(() => navigate({ to: "/dashboard" }), 1400);
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Could not save your profile");
+      }
     }
   };
   const back = () => step > 1 && setStep(step - 1);
@@ -54,6 +61,9 @@ function Onboarding() {
       </div>
 
       <div className="folk-card grain p-6 md:p-10 animate-[fade-in_0.4s_ease-out]" key={step}>
+        {error && (
+          <p className="mb-4 text-sm font-semibold text-[color:var(--cycle-pink)]">{error}</p>
+        )}
         {step === 1 && (
           <>
             <h2 className="font-display text-3xl font-bold text-[color:var(--terracotta)]">Namaste 🙏</h2>
